@@ -41,6 +41,7 @@ data class ChatMessage(val text: String, val fromUser: Boolean, val imageUri: an
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CenterionApi.initialize(applicationContext)
         setContent { KolzaiChatScreen() }
     }
 }
