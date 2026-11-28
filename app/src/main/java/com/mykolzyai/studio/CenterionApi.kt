@@ -7,150 +7,204 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.util.UUID
 
 /**
- * Клиент Android-приложения для Centerion API.
- * Адрес ngrok временный: после перезапуска туннеля его может потребоваться заменить.
+ * Native Android client for the Centerion Supabase Edge Function.
+ * The publishable key is public client configuration; user access is enforced by Supabase Auth/JWT.
  */
 object CenterionApi {
-    private const val BASE_URL = "https://driller-puzzling-exclaim.ngrok-free.dev"
-    private const val CONNECT_TIMEOUT_MS = 30_000
-    private const val READ_TIMEOUT_MS = 180_000
+    private const val AUTH_PREFS = "centerion_supabase_session"
+    private const val ACCESS_TOKEN = "access_token"
+    private const val REFRESH_TOKEN = "refresh_token"
+    private const val EXPIRES_AT = "expires_at"
+    private const val CONNECT_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 45_000
+    private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
+    private val publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+
+    @Volatile private var appContext: Context? = null
+
+    fun initialize(context: Context) {
+        appContext = context.applicationContext
+    }
 
     fun checkHealth(): Boolean {
-        val connection = (URL("$BASE_URL/health").openConnection() as HttpURLConnection)
-        return try {
-            connection.requestMethod = "GET"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = CONNECT_TIMEOUT_MS
-            connection.setRequestProperty("ngrok-skip-browser-warning", "true")
-            connection.responseCode == HttpURLConnection.HTTP_OK
-        } finally {
-            connection.disconnect()
-        }
+        val response = request("$baseUrl/functions/v1/centerion/health", "GET", null, null)
+        if (response.first !in 200..299) return false
+        return runCatching { JSONObject(response.second).optString("status") == "ok" }.getOrDefault(false)
     }
 
     fun sendMessage(message: String): String {
-        val body = "message=${encode(message)}&user_id=${encode("android_user")}"
-        val connection = (URL("$BASE_URL/answer").openConnection() as HttpURLConnection)
-        return try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.setRequestProperty("ngrok-skip-browser-warning", "true")
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            readResponse(connection)
-        } finally {
-            connection.disconnect()
-        }
+        val context = requireContext()
+        val payload = JSONObject()
+            .put("message", message)
+            .put("options", JSONObject().put("use_memory", true))
+        val response = invoke(context, "/v1/chat", "POST", payload)
+        return parseFunctionResponse(response.status, response.body)
     }
 
-
-    fun sendPhoto(context: Context, uri: Uri, question: String): String =
-        uploadMultipart(context, uri, question, "/media", "image")
+    fun sendPhoto(context: Context, uri: Uri, question: String): String {
+        return "Сервер Supabase подключён, но анализ изображений пока не настроен. Текстовый API доступен отдельно."
+    }
 
     fun sendFile(context: Context, uri: Uri, question: String): String {
-        return uploadMultipart(context, uri, question, "/files", null)
+        return "Загрузка и анализ файлов пока не подключены к серверной функции Центериона."
     }
 
     fun generateCode(task: String, language: String = "python"): String {
-        val body = "task=${encode(task)}&language=${encode(language)}"
-        val connection = (URL("$BASE_URL/code").openConnection() as HttpURLConnection)
-        return try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.setRequestProperty("ngrok-skip-browser-warning", "true")
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            readResponse(connection)
-        } finally {
-            connection.disconnect()
-        }
+        val context = requireContext()
+        val payload = JSONObject()
+            .put("query", task)
+            .put("context", JSONObject().put("language", language))
+        val response = invoke(context, "/v1/kernels/programming", "POST", payload)
+        return parseFunctionResponse(response.status, response.body)
     }
 
     fun rememberFact(fact: String): String {
-        val body = "user_id=${encode("android_user")}&fact=${encode(fact)}"
-        val connection = (URL("$BASE_URL/memory").openConnection() as HttpURLConnection)
-        return try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.setRequestProperty("ngrok-skip-browser-warning", "true")
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            readResponse(connection)
-        } finally {
-            connection.disconnect()
-        }
+        val context = requireContext()
+        val payload = JSONObject()
+            .put("title", "Заметка Центериона")
+            .put("source_path", "android/" + UUID.randomUUID().toString())
+            .put("content", fact)
+        val response = invoke(context, "/v1/memory", "POST", payload)
+        return parseFunctionResponse(response.status, response.body, "Заметка сохранена.")
     }
 
-    private fun uploadMultipart(context: Context, uri: Uri, question: String, endpoint: String, kind: String?): String {
-        val boundary = "Centerion-${UUID.randomUUID()}"
-        val connection = (URL("$BASE_URL$endpoint").openConnection() as HttpURLConnection)
-        return try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.setRequestProperty("ngrok-skip-browser-warning", "true")
-            connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            connection.outputStream.use { output ->
-                fun writeText(name: String, value: String) {
-                    output.write("--$boundary\r\n".toByteArray())
-                    output.write("Content-Disposition: form-data; name=\"$name\"\r\n\r\n".toByteArray())
-                    output.write(value.toByteArray(Charsets.UTF_8))
-                    output.write("\r\n".toByteArray())
+    private fun requireContext(): Context =
+        appContext ?: throw IllegalStateException("Не инициализирован клиент Supabase.")
+
+    private data class HttpResult(val status: Int, val body: String)
+
+    private fun invoke(context: Context, path: String, method: String, payload: JSONObject): HttpResult {
+        var token = accessToken(context)
+        var response = request(
+            "$baseUrl/functions/v1/centerion$path",
+            method,
+            token,
+            payload.toString()
+        )
+        if (response.first == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            clearSession(context)
+            token = accessToken(context)
+            response = request(
+                "$baseUrl/functions/v1/centerion$path",
+                method,
+                token,
+                payload.toString()
+            )
+        }
+        return HttpResult(response.first, response.second)
+    }
+
+    @Synchronized
+    private fun accessToken(context: Context): String {
+        val prefs = context.getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis() / 1000L
+        val current = prefs.getString(ACCESS_TOKEN, null).orEmpty()
+        val expiresAt = prefs.getLong(EXPIRES_AT, 0L)
+        if (current.isNotBlank() && expiresAt > now + 60L) return current
+
+        val refresh = prefs.getString(REFRESH_TOKEN, null).orEmpty()
+        val result = if (refresh.isNotBlank()) {
+            request(
+                "$baseUrl/auth/v1/token?grant_type=refresh_token",
+                "POST",
+                null,
+                JSONObject().put("refresh_token", refresh).toString()
+            )
+        } else {
+            request(
+                "$baseUrl/auth/v1/signup",
+                "POST",
+                null,
+                JSONObject().put("data", JSONObject().put("client", "centerion-android")).toString()
+            )
+        }
+
+        if (result.first !in 200..299) {
+            val detail = safeError(result.second)
+            throw IllegalStateException(
+                if (detail.contains("anonymous", ignoreCase = true) ||
+                    detail.contains("disabled", ignoreCase = true)) {
+                    "В Supabase нужно включить Anonymous Sign-Ins в Authentication → Sign In / Providers."
+                } else {
+                    "Не удалось создать сессию Supabase: $detail"
                 }
-                writeText("question", question)
-                writeText("user_id", "android_user")
-                if (kind != null) writeText("kind", kind)
-                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                val fileName = "centerion_upload"
-                output.write("--$boundary\r\n".toByteArray())
-                output.write("Content-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\n".toByteArray())
-                output.write("Content-Type: $mime\r\n\r\n".toByteArray())
-                val input = context.contentResolver.openInputStream(uri)
-                    ?: throw IllegalStateException("Не удалось открыть выбранный файл")
-                input.use { it.copyTo(output) }
-                output.write("\r\n--$boundary--\r\n".toByteArray())
+            )
+        }
+
+        val json = JSONObject(result.second)
+        val access = json.optString("access_token")
+        if (access.isBlank()) throw IllegalStateException("Supabase не вернул токен доступа.")
+        val refreshToken = json.optString("refresh_token")
+        val lifetime = json.optLong("expires_in", 3600L).coerceAtLeast(60L)
+        prefs.edit()
+            .putString(ACCESS_TOKEN, access)
+            .putString(REFRESH_TOKEN, refreshToken)
+            .putLong(EXPIRES_AT, now + lifetime)
+            .apply()
+        return access
+    }
+
+    private fun clearSession(context: Context) {
+        context.getSharedPreferences(AUTH_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    private fun request(url: String, method: String, bearer: String?, body: String?): Pair<Int, String> {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        return try {
+            connection.requestMethod = method
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.setRequestProperty("apikey", publishableKey)
+            connection.setRequestProperty("Accept", "application/json")
+            if (bearer != null) connection.setRequestProperty("Authorization", "Bearer $bearer")
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
-            readResponse(connection)
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.use { input ->
+                BufferedReader(InputStreamReader(input, Charsets.UTF_8)).readText()
+            }.orEmpty()
+            status to text
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun readResponse(connection: HttpURLConnection): String {
-        val status = connection.responseCode
-        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-        val raw = stream?.use { input ->
-            BufferedReader(InputStreamReader(input, Charsets.UTF_8)).readText()
-        }.orEmpty()
-
+    private fun parseFunctionResponse(status: Int, raw: String, successMessage: String? = null): String {
         if (status !in 200..299) {
-            return "Centerion API вернул ошибку HTTP $status: $raw"
+            val code = runCatching {
+                JSONObject(raw).optJSONObject("error")?.optString("code").orEmpty()
+            }.getOrDefault("")
+            return when {
+                status == 503 || code == "model_unavailable" ->
+                    "Supabase подключён и принимает запросы, но языковая модель Центериона пока не подключена. Сервер не будет выдавать фиктивные ответы."
+                status == 401 -> "Сессия Supabase не прошла проверку. Перезапусти приложение и попробуй снова."
+                status == 429 -> "Слишком много запросов. Подожди немного и повтори."
+                else -> "Ошибка сервера Центериона (HTTP $status): ${safeError(raw)}"
+            }
         }
-
-        return try {
+        if (successMessage != null) return successMessage
+        return runCatching {
             val json = JSONObject(raw)
             when {
                 json.has("answer") -> json.optString("answer")
-                json.has("response") -> json.optString("response")
                 json.has("result") -> json.optString("result")
+                json.has("memory") -> "Заметка сохранена в памяти Центериона."
                 else -> raw
             }
-        } catch (_: Exception) {
-            raw.ifBlank { "Centerion вернул пустой ответ." }
-        }
+        }.getOrDefault(raw.ifBlank { "Центерион вернул пустой ответ." })
     }
 
-    private fun encode(value: String): String =
-        URLEncoder.encode(value, "UTF-8")
+    private fun safeError(raw: String): String = runCatching {
+        val json = JSONObject(raw)
+        json.optString("msg").ifBlank {
+            json.optString("message").ifBlank { json.optString("error_description").ifBlank { "ошибка авторизации" } }
+        }.take(220)
+    }.getOrDefault("ошибка авторизации")
 }
