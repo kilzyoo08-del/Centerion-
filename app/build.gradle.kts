@@ -16,6 +16,8 @@ android {
         versionCode = 2
         versionName = "1.1"
         buildConfigField("String", "VIDEO_BACKEND_URL", "\"$videoBackendUrl\"")
+        buildConfigField("String", "SUPABASE_URL", "\"https://tdqyhptkrmxoohfpfwvs.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_OKARoPWiPrjPRAWVk2B8Aw_1DHn6asH\"")
     }
 
     buildFeatures {
