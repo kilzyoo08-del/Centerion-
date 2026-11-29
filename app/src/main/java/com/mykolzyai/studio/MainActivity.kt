@@ -209,7 +209,11 @@ fun KolzaiChatScreen() {
                                                         ?: CenterionApi.sendMessage(question)
                                                 }
                                             } catch (error: Exception) {
-                                                "Не удалось обработать запрос: ${error.message ?: "проверь модель и подключение к интернету"}. Попробуй ещё раз."
+                                                if (!CenterionLocalEngine.modelExists(context)) {
+                                                    "Чтобы отвечать без интернета, нажми «Модель» и выбери файл Centerion-Q4_K_M.gguf. Сейчас также не удалось подключиться к онлайн-серверу."
+                                                } else {
+                                                    "Не удалось обработать запрос: ${error.message ?: "проверь модель и подключение к интернету"}. Попробуй ещё раз."
+                                                }
                                             }
                                             mainHandler.post {
                                                 messages = messages + ChatMessage(answer, false)
