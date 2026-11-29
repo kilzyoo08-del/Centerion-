@@ -123,7 +123,25 @@ fun KolzaiChatScreen() {
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    var modelStatus by remember {
+        mutableStateOf(
+            if (CenterionLocalEngine.modelExists(context)) "Офлайн-модель найдена"
+            else "Офлайн-модель не установлена · нажми «Модель»"
+        )
+    }
     val chatPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> chatPhotoUri = uri }
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            modelStatus = "Копирую модель (около 2,33 ГиБ)…"
+            Thread {
+                val status = runCatching {
+                    CenterionLocalEngine.importModel(context, uri)
+                    "Модель сохранена · офлайн-режим готов"
+                }.getOrElse { "Ошибка импорта модели: ${it.message ?: "неизвестная ошибка"}" }
+                mainHandler.post { modelStatus = status }
+            }.start()
+        }
+    }
 
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Accent, background = Bg, surface = SurfaceDark,
@@ -148,9 +166,12 @@ fun KolzaiChatScreen() {
                             modifier = Modifier.clickable { showHistory = !showHistory }.padding(horizontal = 18.dp))
                     },
                     actions = {
+                        Text("Модель", color = TextMain, fontSize = 12.sp,
+                            modifier = Modifier.clickable { modelPicker.launch(arrayOf("*/*")) }
+                                .padding(horizontal = 8.dp))
                         Text("＋", color = TextMain, fontSize = 27.sp,
                             modifier = Modifier.clickable { messages = emptyList(); chatPhotoUri = null; draft = "" }
-                                .padding(horizontal = 18.dp))
+                                .padding(horizontal = 12.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextMain)
                 )
@@ -184,10 +205,11 @@ fun KolzaiChatScreen() {
                                                 if (image != null) {
                                                     CenterionApi.sendPhoto(context, image, question)
                                                 } else {
-                                                    CenterionApi.sendMessage(question)
+                                                    CenterionLocalEngine.answerOrNull(context, question)
+                                                        ?: CenterionApi.sendMessage(question)
                                                 }
                                             } catch (error: Exception) {
-                                                "Не удалось связаться с Centerion: ${error.message ?: "проверь подключение к серверу"}. Попробуй ещё раз."
+                                                "Не удалось обработать запрос: ${error.message ?: "проверь модель и подключение к интернету"}. Попробуй ещё раз."
                                             }
                                             mainHandler.post {
                                                 messages = messages + ChatMessage(answer, false)
@@ -204,7 +226,7 @@ fun KolzaiChatScreen() {
                             AsyncImage(model = selected, contentDescription = "Фото к сообщению",
                                 modifier = Modifier.size(58.dp).padding(top = 5.dp))
                         }
-                        Text(if (isThinking) thinkingStage else "Centerion · помощник",
+                        Text(if (isThinking) thinkingStage else modelStatus,
                             color = if (isThinking) Accent else TextMuted, fontSize = 10.sp,
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 7.dp))
                 }
