@@ -54,7 +54,7 @@ Java_com_mykolzyai_studio_CenterionLocalEngine_nativeLoadModel(
 
     llama_context_params context_params = llama_context_default_params();
     context_params.n_ctx = 2048;
-    context_params.n_batch = 512;
+    context_params.n_batch = 2048;
     context_params.n_ubatch = 512;
     context_params.n_threads = 4;
     context_params.n_threads_batch = 4;
