@@ -315,53 +315,28 @@ private fun SuggestionChip(label: String, onClick: () -> Unit) {
 private fun CenterionLogo(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * 0.43f
-        drawCircle(
-            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(Color(0xFF07152F), Color(0xFF172B60), Color(0xFF080D22))
-            ),
-            radius = r,
-            center = c
-        )
-        drawCircle(
-            color = Color(0xFF1D8DFF),
-            radius = r * 0.92f,
-            center = c,
-            style = Stroke(width = size.minDimension * 0.025f)
-        )
+        val r = size.minDimension * 0.39f
+        drawCircle(Color.Black, radius = size.minDimension * 0.5f, center = c)
+        // White accretion ring: a clean C-shaped orbit around a dark center.
         drawArc(
-            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(Color(0xFF8DEBFF), Color(0xFF3B72FF), Color(0xFFB36BFF))
-            ),
-            startAngle = -35f,
-            sweepAngle = 285f,
+            color = Color.White,
+            startAngle = 38f,
+            sweepAngle = 284f,
             useCenter = false,
-            topLeft = Offset(c.x - r * 1.12f, c.y - r * 0.48f),
-            size = Size(r * 2.24f, r * 0.96f),
-            style = Stroke(width = size.minDimension * 0.055f)
+            topLeft = Offset(c.x - r, c.y - r),
+            size = Size(r * 2f, r * 2f),
+            style = Stroke(width = size.minDimension * 0.105f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         )
-        val crystal = androidx.compose.ui.graphics.Path().apply {
-            moveTo(c.x, c.y - r * 0.62f)
-            lineTo(c.x + r * 0.48f, c.y - r * 0.08f)
-            lineTo(c.x + r * 0.34f, c.y + r * 0.52f)
-            lineTo(c.x, c.y + r * 0.76f)
-            lineTo(c.x - r * 0.34f, c.y + r * 0.52f)
-            lineTo(c.x - r * 0.48f, c.y - r * 0.08f)
-            close()
-        }
-        drawPath(
-            path = crystal,
-            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(Color(0xFFB9F7FF), Color(0xFF168BFF), Color(0xFF6D4DFF))
-            )
+        // Thin gravitational lensing arc gives the mark its black-hole silhouette.
+        drawArc(
+            color = Color(0xFF8A8A8A),
+            startAngle = 210f,
+            sweepAngle = 118f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 1.18f, c.y - r * 0.82f),
+            size = Size(r * 2.36f, r * 1.64f),
+            style = Stroke(width = size.minDimension * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         )
-        drawLine(Color(0xFFDDFBFF), Offset(c.x, c.y - r * 0.62f), Offset(c.x, c.y + r * 0.76f),
-            strokeWidth = size.minDimension * 0.018f)
-        drawLine(Color(0xFF8EDBFF), Offset(c.x - r * 0.48f, c.y - r * 0.08f), Offset(c.x + r * 0.34f, c.y + r * 0.52f),
-            strokeWidth = size.minDimension * 0.014f)
-        drawLine(Color(0xFF8EDBFF), Offset(c.x + r * 0.48f, c.y - r * 0.08f), Offset(c.x - r * 0.34f, c.y + r * 0.52f),
-            strokeWidth = size.minDimension * 0.014f)
-        drawCircle(Color(0xFFBDF8FF), radius = size.minDimension * 0.035f,
-            center = Offset(c.x + r * 0.72f, c.y - r * 0.55f))
+        drawCircle(Color.Black, radius = r * 0.48f, center = c)
     }
 }
