@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import coil.compose.AsyncImage
 
 private val Bg = Color(0xFF212121)
@@ -129,6 +131,7 @@ fun CenterionChatScreen() {
     val Accent = if (isDarkTheme) Color.White else Color(0xFF171717)
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var modelStatus by remember {
         mutableStateOf(
@@ -292,7 +295,11 @@ fun CenterionChatScreen() {
                                                 modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
                                             Spacer(Modifier.height(8.dp))
                                         }
-                                        Text(message.text, color = TextMain)
+                                        MarkdownMessage(message.text, TextMain)
+                                    }
+                                    if (!message.fromUser) {
+                                        Text("Копировать ответ", color = TextMuted, fontSize = 11.sp,
+                                            modifier = Modifier.clickable { clipboard.setText(AnnotatedString(message.text)) }.padding(top = 5.dp))
                                     }
                                 }
                             }
@@ -347,6 +354,37 @@ private fun SuggestionChip(label: String, onClick: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun MarkdownMessage(content: String, color: Color) {
+    val clipboard = LocalClipboardManager.current
+    val parts = content.split("```")
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        parts.forEachIndexed { index, part ->
+            if (index % 2 == 1) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF171717), RoundedCornerShape(10.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(part.trim(), color = Color(0xFFE6E6E6), fontSize = 13.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.weight(1f))
+                    Text("Копировать", color = Color(0xFFBDBDBD), fontSize = 10.sp,
+                        modifier = Modifier.clickable { clipboard.setText(AnnotatedString(part.trim())) }.padding(start = 8.dp))
+                }
+            } else {
+                part.lines().forEach { line ->
+                    when {
+                        line.startsWith("# ") -> Text(line.removePrefix("# "), color = color, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        line.startsWith("## ") -> Text(line.removePrefix("## "), color = color, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        line.startsWith("- ") || line.startsWith("* ") -> Text("•  ${line.drop(2)}", color = color, fontSize = 15.sp)
+                        line.isBlank() -> Spacer(Modifier.height(2.dp))
+                        else -> Text(line, color = color, fontSize = 15.sp, lineHeight = 23.sp)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun CenterionLogo(modifier: Modifier = Modifier) {
