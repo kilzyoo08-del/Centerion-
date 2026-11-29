@@ -3,8 +3,8 @@ project(centerion_android LANGUAGES C CXX)
 
 include(FetchContent)
 
-# Build only the inference libraries. Android does not need the desktop server,
-# CLI, examples, tests, or the embedded web chat UI.
+# Build the inference runtime only; the desktop server and tools are not needed
+# inside the Android application.
 set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -25,10 +25,14 @@ set(GGML_METAL OFF CACHE BOOL "" FORCE)
 set(GGML_OPENCL OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
 
+# llama.cpp uses ggml as a Git submodule. FetchContent's archive download omits
+# submodule contents, so use a pinned Git checkout with recursive submodules.
 FetchContent_Declare(
     llama_cpp
-    URL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/b80ec40
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
+    GIT_TAG b80ec40
+    GIT_SUBMODULES_RECURSE TRUE
+    GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(llama_cpp)
 
