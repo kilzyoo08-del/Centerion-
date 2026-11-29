@@ -136,7 +136,7 @@ fun CenterionChatScreen() {
     var modelStatus by remember {
         mutableStateOf(
             if (CenterionLocalEngine.modelExists(context)) "Офлайн-модель найдена"
-            else "Офлайн-модель не установлена · нажми «Модель»"
+            else "Qwen3-4B не установлена · нажми «Скачать ИИ»"
         )
     }
     val chatPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> chatPhotoUri = uri }
@@ -241,7 +241,7 @@ fun CenterionChatScreen() {
                                                 }
                                             } catch (error: Exception) {
                                                 if (!CenterionLocalEngine.modelExists(context)) {
-                                                    "Чтобы отвечать без интернета, нажми «Модель» и выбери файл Centerion-Q4_K_M.gguf. Сейчас также не удалось подключиться к онлайн-серверу."
+                                                    "Чтобы отвечать без интернета, нажми «Скачать ИИ», чтобы установить Qwen3-4B. Сейчас также не удалось подключиться к онлайн-серверу."
                                                 } else {
                                                     "Не удалось обработать запрос: ${error.message ?: "проверь модель и подключение к интернету"}. Попробуй ещё раз."
                                                 }
