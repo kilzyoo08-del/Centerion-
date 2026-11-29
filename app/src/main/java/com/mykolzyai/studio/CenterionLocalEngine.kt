@@ -47,9 +47,13 @@ object CenterionLocalEngine {
             }
         }
 
-        if (temporary.length() < 1_000_000_000L) {
+        val header = ByteArray(4)
+        val hasGgufHeader = temporary.inputStream().use { input ->
+            input.read(header) == 4 && header.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+        }
+        if (temporary.length() < 1_000_000_000L || !hasGgufHeader) {
             temporary.delete()
-            throw IllegalArgumentException("Файл слишком маленький. Выбери Centerion-Q4_K_M.gguf (около 2,33 ГиБ).")
+            throw IllegalArgumentException("Это не подходящий GGUF-файл. Выбери Centerion-Q4_K_M.gguf (около 2,33 ГиБ).")
         }
         if (destination.exists() && !destination.delete()) {
             temporary.delete()
