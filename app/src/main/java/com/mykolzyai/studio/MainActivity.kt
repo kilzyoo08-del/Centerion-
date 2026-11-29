@@ -204,6 +204,8 @@ fun KolzaiChatScreen() {
                                             val answer = try {
                                                 if (image != null) {
                                                     CenterionApi.sendPhoto(context, image, question)
+                                                } else if (wantsWebSearch(question)) {
+                                                    CenterionApi.sendMessage(question)
                                                 } else {
                                                     CenterionLocalEngine.answerOrNull(context, question)
                                                         ?: CenterionApi.sendMessage(question)
