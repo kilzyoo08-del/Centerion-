@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,18 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 
-private val Bg = Color(0xFF070B18)
-private val SurfaceDark = Color(0xFF111A30)
-private val TextMain = Color(0xFFEAF3FF)
-private val TextMuted = Color(0xFF91A4C2)
-private val Accent = Color(0xFF36B8FF)
+private val Bg = Color(0xFF212121)
+private val SurfaceDark = Color(0xFF303030)
+private val TextMain = Color(0xFFF5F5F5)
+private val TextMuted = Color(0xFFA0A0A0)
+private val Accent = Color(0xFFFFFFFF)
 
 data class ChatMessage(val text: String, val fromUser: Boolean, val imageUri: android.net.Uri? = null)
 
@@ -184,7 +184,7 @@ fun CenterionChatScreen() {
                         ) {
                             Text("＋", color = TextMuted, fontSize = 25.sp, modifier = Modifier.clickable { chatPhotoPicker.launch("image/*") }.padding(end = 10.dp))
                             Box(Modifier.weight(1f)) {
-                                if (draft.isEmpty()) Text("Спроси Centerion", color = TextMuted)
+                                if (draft.isEmpty()) Text("Message Centerion...", color = TextMuted)
                                 BasicTextField(value = draft, onValueChange = { draft = it },
                                     modifier = Modifier.fillMaxWidth(),
                                     textStyle = LocalTextStyle.current.copy(color = TextMain, fontSize = 16.sp), maxLines = 5)
@@ -256,9 +256,9 @@ fun CenterionChatScreen() {
                                 CenterionLogo(Modifier.size(68.dp))
                             }
                             Spacer(Modifier.height(18.dp))
-                            Text("Чем могу помочь?", color = TextMain, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                            Text("How can I help you today?", color = TextMain, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(9.dp))
-                            Text("Centerion", color = TextMuted, fontSize = 14.sp)
+                            Text("С чего начнём?", color = TextMuted, fontSize = 14.sp)
                             Spacer(Modifier.height(26.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SuggestionChip("Напиши текст") { draft = "Помоги написать текст" }
@@ -313,39 +313,9 @@ private fun SuggestionChip(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun CenterionLogo(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * 0.43f
-        drawCircle(Color.Black, radius = size.minDimension * 0.5f, center = c)
-
-        // Wide luminous accretion ring around a much larger event horizon.
-        drawArc(
-            color = Color(0xFFBDBDBD),
-            startAngle = 205f,
-            sweepAngle = 300f,
-            useCenter = false,
-            topLeft = Offset(c.x - r * 1.12f, c.y - r * 0.72f),
-            size = Size(r * 2.24f, r * 1.44f),
-            style = Stroke(width = size.minDimension * 0.075f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        )
-        drawArc(
-            color = Color.White,
-            startAngle = 205f,
-            sweepAngle = 300f,
-            useCenter = false,
-            topLeft = Offset(c.x - r, c.y - r * 0.62f),
-            size = Size(r * 2f, r * 1.24f),
-            style = Stroke(width = size.minDimension * 0.095f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        )
-
-        // Large, deep-black event horizon.
-        drawCircle(Color.Black, radius = size.minDimension * 0.285f, center = c)
-        // Subtle shadow edge makes the black hole read clearly at small icon sizes.
-        drawCircle(
-            color = Color(0xFF303030),
-            radius = size.minDimension * 0.292f,
-            center = c,
-            style = Stroke(width = size.minDimension * 0.012f)
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_centerion_icon),
+        contentDescription = "Centerion",
+        modifier = modifier
+    )
 }
