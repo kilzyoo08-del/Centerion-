@@ -315,28 +315,37 @@ private fun SuggestionChip(label: String, onClick: () -> Unit) {
 private fun CenterionLogo(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * 0.39f
+        val r = size.minDimension * 0.43f
         drawCircle(Color.Black, radius = size.minDimension * 0.5f, center = c)
-        // White accretion ring: a clean C-shaped orbit around a dark center.
+
+        // Wide luminous accretion ring around a much larger event horizon.
+        drawArc(
+            color = Color(0xFFBDBDBD),
+            startAngle = 205f,
+            sweepAngle = 300f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 1.12f, c.y - r * 0.72f),
+            size = Size(r * 2.24f, r * 1.44f),
+            style = Stroke(width = size.minDimension * 0.075f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        )
         drawArc(
             color = Color.White,
-            startAngle = 38f,
-            sweepAngle = 284f,
+            startAngle = 205f,
+            sweepAngle = 300f,
             useCenter = false,
-            topLeft = Offset(c.x - r, c.y - r),
-            size = Size(r * 2f, r * 2f),
-            style = Stroke(width = size.minDimension * 0.105f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            topLeft = Offset(c.x - r, c.y - r * 0.62f),
+            size = Size(r * 2f, r * 1.24f),
+            style = Stroke(width = size.minDimension * 0.095f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         )
-        // Thin gravitational lensing arc gives the mark its black-hole silhouette.
-        drawArc(
-            color = Color(0xFF8A8A8A),
-            startAngle = 210f,
-            sweepAngle = 118f,
-            useCenter = false,
-            topLeft = Offset(c.x - r * 1.18f, c.y - r * 0.82f),
-            size = Size(r * 2.36f, r * 1.64f),
-            style = Stroke(width = size.minDimension * 0.018f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+
+        // Large, deep-black event horizon.
+        drawCircle(Color.Black, radius = size.minDimension * 0.285f, center = c)
+        // Subtle shadow edge makes the black hole read clearly at small icon sizes.
+        drawCircle(
+            color = Color(0xFF303030),
+            radius = size.minDimension * 0.292f,
+            center = c,
+            style = Stroke(width = size.minDimension * 0.012f)
         )
-        drawCircle(Color.Black, radius = r * 0.48f, center = c)
     }
 }
