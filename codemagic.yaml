@@ -1,18 +1,56 @@
 workflows:
   android-debug:
     name: Centerion - Android APK
-    max_build_duration: 60
+    max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
       java: 17
     scripts:
-      - name: Install Gradle and build Centerion APK
+      - name: Prepare Android SDK, NDK and CMake
         script: |
           set -euo pipefail
 
           echo "=== Java ==="
           java -version
 
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "Android SDK environment variable is not set."
+            exit 1
+          fi
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          echo "Android SDK: $SDK_ROOT"
+
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/tools/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+          done
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found in Android SDK."
+            find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -20 || true
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "cmake;3.22.1" \
+            "ndk;27.2.12479018"
+
+          echo "=== Verify Android toolchain ==="
+          test -d "$SDK_ROOT/ndk/27.2.12479018"
+          test -d "$SDK_ROOT/cmake/3.22.1"
+          "$SDK_ROOT/ndk/27.2.12479018/ndk-build" --version
+          "$SDK_ROOT/cmake/3.22.1/bin/cmake" --version
+
+      - name: Install Gradle
+        script: |
+          set -euo pipefail
           GRADLE_VERSION="8.9"
           TOOLS_DIR="${CM_BUILD_DIR:-$PWD}/.codemagic-tools"
           GRADLE_HOME="$TOOLS_DIR/gradle-$GRADLE_VERSION"
@@ -25,21 +63,16 @@ workflows:
             unzip -q -o "$TOOLS_DIR/gradle-$GRADLE_VERSION-bin.zip" -d "$TOOLS_DIR"
           fi
 
-          echo "=== Gradle ==="
+          echo "GRADLE_HOME=$GRADLE_HOME" >> "$CM_ENV"
           "$GRADLE_HOME/bin/gradle" --version
 
-          echo "=== Android SDK ==="
-          if [ -n "${ANDROID_SDK_ROOT:-}" ]; then
-            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          elif [ -n "${ANDROID_HOME:-}" ]; then
-            echo "ANDROID_HOME=$ANDROID_HOME"
-          else
-            echo "Android SDK environment variable is not set."
-            exit 1
-          fi
-
-          echo "=== Build debug APK ==="
-          "$GRADLE_HOME/bin/gradle" --no-daemon --stacktrace --warning-mode all :app:assembleDebug
+      - name: Build Centerion debug APK
+        script: |
+          set -euo pipefail
+          GRADLE_HOME="${GRADLE_HOME:-$PWD/.codemagic-tools/gradle-8.9}"
+          "$GRADLE_HOME/bin/gradle" --no-daemon --stacktrace --warning-mode all \
+            -Pandroid.injected.build.abi=arm64-v8a \
+            :app:assembleDebug
 
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -s "$APK_PATH" ]; then
@@ -47,5 +80,7 @@ workflows:
             exit 1
           fi
           echo "APK successfully created: $APK_PATH"
+          ls -lh "$APK_PATH"
+
     artifacts:
       - app/build/outputs/apk/debug/*.apk
