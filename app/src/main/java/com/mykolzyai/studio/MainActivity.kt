@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,25 +23,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import coil.compose.AsyncImage
 
-private val Bg = Color(0xFFFFFFFF)
-private val SurfaceDark = Color(0xFFF4F4F4)
-private val TextMain = Color(0xFF202123)
-private val TextMuted = Color(0xFF737373)
-private val Accent = Color(0xFF202123)
+private val Bg = Color(0xFF212121)
+private val SurfaceDark = Color(0xFF303030)
+private val TextMain = Color(0xFFF5F5F5)
+private val TextMuted = Color(0xFFA0A0A0)
+private val Accent = Color(0xFFFFFFFF)
 
 data class ChatMessage(val text: String, val fromUser: Boolean, val imageUri: android.net.Uri? = null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { KolzaiChatScreen() }
+        CenterionApi.initialize(applicationContext)
+        setContent { CenterionChatScreen() }
     }
 }
 
@@ -68,7 +71,7 @@ private fun offlineKnowledgeReply(query: String, hasImage: Boolean = false): Str
     val matches = RobloxKnowledge.search(query, limit = 3)
     if (matches.isEmpty()) {
         return "Пока не могу надёжно ответить на этот вопрос в автономном режиме. " +
-            "Сейчас Kolzai умеет пошагово решать простые арифметические выражения " +
+            "Сейчас Centerion умеет пошагово решать простые арифметические выражения " +
             "и искать сведения во встроенной базе Roblox. Полноценная языковая модель ещё не подключена."
     }
 
@@ -113,20 +116,47 @@ private fun webSearchReply(query: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KolzaiChatScreen() {
+fun CenterionChatScreen() {
     var draft by remember { mutableStateOf("") }
     var chatPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var isThinking by remember { mutableStateOf(false) }
     var thinkingStage by remember { mutableStateOf("") }
     var showHistory by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var isDarkTheme by remember { mutableStateOf(true) }
+    val Bg = if (isDarkTheme) Color(0xFF212121) else Color(0xFFFFFFFF)
+    val SurfaceDark = if (isDarkTheme) Color(0xFF303030) else Color(0xFFF4F4F4)
+    val TextMain = if (isDarkTheme) Color(0xFFF5F5F5) else Color(0xFF171717)
+    val TextMuted = if (isDarkTheme) Color(0xFFA0A0A0) else Color(0xFF777777)
+    val Accent = if (isDarkTheme) Color.White else Color(0xFF171717)
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    var modelStatus by remember {
+        mutableStateOf(
+            if (CenterionLocalEngine.modelExists(context)) "Офлайн-модель найдена"
+            else "Qwen3-4B не установлена · нажми «Скачать ИИ»"
+        )
+    }
     val chatPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> chatPhotoUri = uri }
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            modelStatus = "Копирую модель (около 2,33 ГиБ)…"
+            Thread {
+                val status = runCatching {
+                    CenterionLocalEngine.importModel(context, uri)
+                    "Модель сохранена · офлайн-режим готов"
+                }.getOrElse { "Ошибка импорта модели: ${it.message ?: "неизвестная ошибка"}" }
+                mainHandler.post { modelStatus = status }
+            }.start()
+        }
+    }
 
-    MaterialTheme(colorScheme = lightColorScheme(
-        primary = Accent, background = Bg, surface = SurfaceDark,
-        onBackground = TextMain, onSurface = TextMain
+    MaterialTheme(colorScheme = if (isDarkTheme) darkColorScheme(
+        primary = Accent, background = Bg, surface = SurfaceDark, onBackground = TextMain, onSurface = TextMain
+    ) else lightColorScheme(
+        primary = Accent, background = Bg, surface = SurfaceDark, onBackground = TextMain, onSurface = TextMain
     )) {
         Scaffold(
             containerColor = Bg,
@@ -147,9 +177,30 @@ fun KolzaiChatScreen() {
                             modifier = Modifier.clickable { showHistory = !showHistory }.padding(horizontal = 18.dp))
                     },
                     actions = {
+                        Text(if (isDarkTheme) "☼" else "◐", color = TextMain, fontSize = 21.sp,
+                            modifier = Modifier.clickable { isDarkTheme = !isDarkTheme }.padding(horizontal = 8.dp))
+                        Text("⚙", color = TextMain, fontSize = 19.sp,
+                            modifier = Modifier.clickable { showSettings = true }.padding(horizontal = 8.dp))
+                        Text("Скачать ИИ", color = TextMain, fontSize = 12.sp,
+                            modifier = Modifier.clickable {
+                                if (!isThinking && !CenterionLocalEngine.modelExists(context)) {
+                                    modelStatus = "Подготовка загрузки Qwen3-4B…"
+                                    Thread {
+                                        val result = runCatching {
+                                            CenterionLocalEngine.downloadModel(context) { percent ->
+                                                mainHandler.post { modelStatus = "Загрузка Qwen3-4B: $percent%" }
+                                            }
+                                            "Qwen3-4B установлена · офлайн-режим готов"
+                                        }.getOrElse { "Не удалось скачать модель: ${it.message ?: "ошибка"}" }
+                                        mainHandler.post { modelStatus = result }
+                                    }.start()
+                                } else if (CenterionLocalEngine.modelExists(context)) {
+                                    modelStatus = "Qwen3-4B установлена · офлайн-режим готов"
+                                }
+                            }.padding(horizontal = 8.dp))
                         Text("＋", color = TextMain, fontSize = 27.sp,
                             modifier = Modifier.clickable { messages = emptyList(); chatPhotoUri = null; draft = "" }
-                                .padding(horizontal = 18.dp))
+                                .padding(horizontal = 12.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg, titleContentColor = TextMain)
                 )
@@ -162,13 +213,13 @@ fun KolzaiChatScreen() {
                         ) {
                             Text("＋", color = TextMuted, fontSize = 25.sp, modifier = Modifier.clickable { chatPhotoPicker.launch("image/*") }.padding(end = 10.dp))
                             Box(Modifier.weight(1f)) {
-                                if (draft.isEmpty()) Text("Спроси Centerion", color = TextMuted)
+                                if (draft.isEmpty()) Text("Message Centerion...", color = TextMuted)
                                 BasicTextField(value = draft, onValueChange = { draft = it },
                                     modifier = Modifier.fillMaxWidth(),
                                     textStyle = LocalTextStyle.current.copy(color = TextMain, fontSize = 16.sp), maxLines = 5)
                             }
                             Spacer(Modifier.width(10.dp))
-                            Box(Modifier.size(38.dp).background(if (draft.isBlank() && chatPhotoUri == null) Color(0xFFD9D9D9) else TextMain, CircleShape)
+                            Box(Modifier.size(38.dp).background(if (draft.isBlank() && chatPhotoUri == null) Color(0xFF24446B) else TextMain, CircleShape)
                                 .clickable {
                                     if (!isThinking && (draft.isNotBlank() || chatPhotoUri != null)) {
                                         val question = draft.trim().ifBlank { "Расскажи, что можно сделать с прикреплённым фото." }
@@ -182,11 +233,18 @@ fun KolzaiChatScreen() {
                                             val answer = try {
                                                 if (image != null) {
                                                     CenterionApi.sendPhoto(context, image, question)
-                                                } else {
+                                                } else if (wantsWebSearch(question)) {
                                                     CenterionApi.sendMessage(question)
+                                                } else {
+                                                    CenterionLocalEngine.answerOrNull(context, question)
+                                                        ?: CenterionApi.sendMessage(question)
                                                 }
                                             } catch (error: Exception) {
-                                                "Не удалось связаться с Centerion: ${error.message ?: "проверь подключение к серверу"}. Попробуй ещё раз."
+                                                if (!CenterionLocalEngine.modelExists(context)) {
+                                                    "Чтобы отвечать без интернета, нажми «Скачать ИИ», чтобы установить Qwen3-4B. Сейчас также не удалось подключиться к онлайн-серверу."
+                                                } else {
+                                                    "Не удалось обработать запрос: ${error.message ?: "проверь модель и подключение к интернету"}. Попробуй ещё раз."
+                                                }
                                             }
                                             mainHandler.post {
                                                 messages = messages + ChatMessage(answer, false)
@@ -203,7 +261,7 @@ fun KolzaiChatScreen() {
                             AsyncImage(model = selected, contentDescription = "Фото к сообщению",
                                 modifier = Modifier.size(58.dp).padding(top = 5.dp))
                         }
-                        Text(if (isThinking) thinkingStage else "Centerion · помощник",
+                        Text(if (isThinking) thinkingStage else modelStatus,
                             color = if (isThinking) Accent else TextMuted, fontSize = 10.sp,
                             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 7.dp))
                 }
@@ -223,13 +281,13 @@ fun KolzaiChatScreen() {
                     if (messages.isEmpty()) {
                         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(76.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(76.dp).background(Color(0xFF101A32), CircleShape), contentAlignment = Alignment.Center) {
                                 CenterionLogo(Modifier.size(68.dp))
                             }
                             Spacer(Modifier.height(18.dp))
-                            Text("Чем могу помочь?", color = TextMain, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                            Text("How can I help you today?", color = TextMain, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(9.dp))
-                            Text("Centerion", color = TextMuted, fontSize = 14.sp)
+                            Text("С чего начнём?", color = TextMuted, fontSize = 14.sp)
                             Spacer(Modifier.height(26.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SuggestionChip("Напиши текст") { draft = "Помоги написать текст" }
@@ -237,6 +295,7 @@ fun KolzaiChatScreen() {
                             }
                             Spacer(Modifier.height(8.dp))
                             SuggestionChip("Помоги с кодом") { draft = "Помоги разобраться с кодом" }
+                            SuggestionChip("Объясни тему") { draft = "Объясни мне эту тему простыми словами: " }
                         }
                     } else {
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -250,7 +309,11 @@ fun KolzaiChatScreen() {
                                                 modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
                                             Spacer(Modifier.height(8.dp))
                                         }
-                                        Text(message.text, color = TextMain)
+                                        MarkdownMessage(message.text, TextMain)
+                                    }
+                                    if (!message.fromUser) {
+                                        Text("Копировать ответ", color = TextMuted, fontSize = 11.sp,
+                                            modifier = Modifier.clickable { clipboard.setText(AnnotatedString(message.text)) }.padding(top = 5.dp))
                                     }
                                 }
                             }
@@ -263,12 +326,53 @@ fun KolzaiChatScreen() {
                 }
             }
         }
+        if (showSettings) {
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                containerColor = SurfaceDark,
+                title = { Text("Настройки", color = TextMain) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Внешний вид", color = TextMain, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Тёмная тема", color = TextMain, modifier = Modifier.weight(1f))
+                            Switch(checked = isDarkTheme, onCheckedChange = { isDarkTheme = it })
+                        }
+                        Text("Локальная модель", color = TextMain, fontWeight = FontWeight.SemiBold)
+                        Text("Qwen3-4B · Q4_K_M · около 2,5 ГБ", color = TextMuted, fontSize = 13.sp)
+                        Text(modelStatus, color = TextMuted, fontSize = 13.sp)
+                        if (!CenterionLocalEngine.modelExists(context)) {
+                            Button(onClick = {
+                                if (!isThinking) {
+                                    modelStatus = "Подготовка загрузки Qwen3-4B…"
+                                    Thread {
+                                        val result = runCatching {
+                                            CenterionLocalEngine.downloadModel(context) { percent ->
+                                                mainHandler.post { modelStatus = "Загрузка Qwen3-4B: $percent%" }
+                                            }
+                                            "Qwen3-4B установлена · офлайн-режим готов"
+                                        }.getOrElse { "Не удалось скачать модель: ${it.message ?: "ошибка"}" }
+                                        mainHandler.post { modelStatus = result }
+                                    }.start()
+                                }
+                            }) { Text("Скачать локальную модель") }
+                        }
+                        Text("После загрузки модель будет храниться на устройстве и сможет отвечать без интернета. Для скачивания потребуется подключение и около 2,8 ГБ свободного места.",
+                            color = TextMuted, fontSize = 13.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Готово") } },
+                dismissButton = {
+                    TextButton(onClick = { messages = emptyList(); showSettings = false }) { Text("Очистить чат") }
+                }
+            )
+        }
     }
 }
 
 @Composable
 private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(color = if (selected) Color(0xFFE8E8E8) else SurfaceDark,
+    Surface(color = if (selected) Color(0xFF1D3151) else SurfaceDark,
         shape = RoundedCornerShape(18.dp), modifier = Modifier.clickable(onClick = onClick)) {
         Text(label, color = TextMain, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
     }
@@ -283,26 +387,41 @@ private fun SuggestionChip(label: String, onClick: () -> Unit) {
 
 
 @Composable
-private fun CenterionLogo(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.44f
-        drawCircle(Color(0xFF080808), radius = radius, center = center)
-        drawCircle(Color.White, radius = radius * 0.52f, center = center)
-        drawRect(
-            color = Color.White,
-            topLeft = Offset(center.x + radius * 0.28f, center.y - radius * 0.42f),
-            size = Size(radius * 0.9f, radius * 0.84f)
-        )
-        drawArc(
-            color = Color(0xFFBDBDBD),
-            startAngle = -25f,
-            sweepAngle = 210f,
-            useCenter = false,
-            topLeft = Offset(center.x - radius * 1.05f, center.y - radius * 0.56f),
-            size = Size(radius * 2.1f, radius * 1.12f),
-            style = Stroke(width = size.minDimension * 0.035f)
-        )
-        drawCircle(Color(0xFF080808), radius = radius * 0.12f, center = center)
+private fun MarkdownMessage(content: String, color: Color) {
+    val clipboard = LocalClipboardManager.current
+    val parts = content.split("```")
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        parts.forEachIndexed { index, part ->
+            if (index % 2 == 1) {
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF171717), RoundedCornerShape(10.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(part.trim(), color = Color(0xFFE6E6E6), fontSize = 13.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.weight(1f))
+                    Text("Копировать", color = Color(0xFFBDBDBD), fontSize = 10.sp,
+                        modifier = Modifier.clickable { clipboard.setText(AnnotatedString(part.trim())) }.padding(start = 8.dp))
+                }
+            } else {
+                part.lines().forEach { line ->
+                    when {
+                        line.startsWith("# ") -> Text(line.removePrefix("# "), color = color, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        line.startsWith("## ") -> Text(line.removePrefix("## "), color = color, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        line.startsWith("- ") || line.startsWith("* ") -> Text("•  ${line.drop(2)}", color = color, fontSize = 15.sp)
+                        line.isBlank() -> Spacer(Modifier.height(2.dp))
+                        else -> Text(line, color = color, fontSize = 15.sp, lineHeight = 23.sp)
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun CenterionLogo(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(id = R.drawable.ic_centerion_icon),
+        contentDescription = "Centerion",
+        modifier = modifier
+    )
 }

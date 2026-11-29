@@ -8,14 +8,31 @@ android {
     val videoBackendUrl = providers.gradleProperty("VIDEO_BACKEND_URL").orNull ?: ""
     namespace = "com.mykolzyai.studio"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.mykolzyai.studio"
         minSdk = 26
         targetSdk = 34
+        ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++17"
+                arguments += listOf("-DANDROID_STL=c++_shared")
+            }
+        }
         versionCode = 2
         versionName = "1.1"
         buildConfigField("String", "VIDEO_BACKEND_URL", "\"$videoBackendUrl\"")
+        buildConfigField("String", "SUPABASE_URL", "\"https://tdqyhptkrmxoohfpfwvs.supabase.co\"")
+        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_OKARoPWiPrjPRAWVk2B8Aw_1DHn6asH\"")
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     buildFeatures {
