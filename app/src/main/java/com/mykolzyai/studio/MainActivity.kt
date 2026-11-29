@@ -181,9 +181,23 @@ fun CenterionChatScreen() {
                             modifier = Modifier.clickable { isDarkTheme = !isDarkTheme }.padding(horizontal = 8.dp))
                         Text("⚙", color = TextMain, fontSize = 19.sp,
                             modifier = Modifier.clickable { showSettings = true }.padding(horizontal = 8.dp))
-                        Text("Модель", color = TextMain, fontSize = 12.sp,
-                            modifier = Modifier.clickable { modelPicker.launch(arrayOf("*/*")) }
-                                .padding(horizontal = 8.dp))
+                        Text("Скачать ИИ", color = TextMain, fontSize = 12.sp,
+                            modifier = Modifier.clickable {
+                                if (!isThinking && !CenterionLocalEngine.modelExists(context)) {
+                                    modelStatus = "Подготовка загрузки Qwen3-4B…"
+                                    Thread {
+                                        val result = runCatching {
+                                            CenterionLocalEngine.downloadModel(context) { percent ->
+                                                mainHandler.post { modelStatus = "Загрузка Qwen3-4B: $percent%" }
+                                            }
+                                            "Qwen3-4B установлена · офлайн-режим готов"
+                                        }.getOrElse { "Не удалось скачать модель: ${it.message ?: "ошибка"}" }
+                                        mainHandler.post { modelStatus = result }
+                                    }.start()
+                                } else if (CenterionLocalEngine.modelExists(context)) {
+                                    modelStatus = "Qwen3-4B установлена · офлайн-режим готов"
+                                }
+                            }.padding(horizontal = 8.dp))
                         Text("＋", color = TextMain, fontSize = 27.sp,
                             modifier = Modifier.clickable { messages = emptyList(); chatPhotoUri = null; draft = "" }
                                 .padding(horizontal = 12.dp))
@@ -324,9 +338,26 @@ fun CenterionChatScreen() {
                             Text("Тёмная тема", color = TextMain, modifier = Modifier.weight(1f))
                             Switch(checked = isDarkTheme, onCheckedChange = { isDarkTheme = it })
                         }
-                        Text("Модель", color = TextMain, fontWeight = FontWeight.SemiBold)
+                        Text("Локальная модель", color = TextMain, fontWeight = FontWeight.SemiBold)
+                        Text("Qwen3-4B · Q4_K_M · около 2,5 ГБ", color = TextMuted, fontSize = 13.sp)
                         Text(modelStatus, color = TextMuted, fontSize = 13.sp)
-                        Text("Centerion — отдельный AI-проект. Для офлайн-ответов требуется импорт локальной GGUF-модели.",
+                        if (!CenterionLocalEngine.modelExists(context)) {
+                            Button(onClick = {
+                                if (!isThinking) {
+                                    modelStatus = "Подготовка загрузки Qwen3-4B…"
+                                    Thread {
+                                        val result = runCatching {
+                                            CenterionLocalEngine.downloadModel(context) { percent ->
+                                                mainHandler.post { modelStatus = "Загрузка Qwen3-4B: $percent%" }
+                                            }
+                                            "Qwen3-4B установлена · офлайн-режим готов"
+                                        }.getOrElse { "Не удалось скачать модель: ${it.message ?: "ошибка"}" }
+                                        mainHandler.post { modelStatus = result }
+                                    }.start()
+                                }
+                            }) { Text("Скачать локальную модель") }
+                        }
+                        Text("После загрузки модель будет храниться на устройстве и сможет отвечать без интернета. Для скачивания потребуется подключение и около 2,8 ГБ свободного места.",
                             color = TextMuted, fontSize = 13.sp)
                     }
                 },
