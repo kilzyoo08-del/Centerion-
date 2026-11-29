@@ -10,7 +10,7 @@
 
 ## Первый запуск офлайн-режима
 
-1. Собери APK workflow `android-debug` в Codemagic.
+1. Выбери ветку `feature/supabase-native-android` и workflow `android-debug` в Codemagic. Workflow сам устанавливает Android SDK Platform 35, NDK 27.2.12479018 и CMake 3.22.1, затем собирает APK.
 2. Установи APK на ARM64 Android-телефон.
 3. Подготовь файл `Centerion-Q4_K_M.gguf` (примерно 2,33 ГиБ).
 4. В приложении нажми **«Модель»** и выбери этот GGUF-файл через системный выбор файлов.
@@ -25,7 +25,7 @@
 
 Текущая конфигурация:
 - ABI: `arm64-v8a`
-- инференс: CPU
+- инференс: CPU\n- нативная сборка: llama.cpp с рекурсивно загружаемым ggml submodule
 - контекст: 2048 токенов
 - максимум ответа: 256 токенов
 - модель: Centerion Q4_K_M
