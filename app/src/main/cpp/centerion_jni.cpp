@@ -102,7 +102,7 @@ Java_com_mykolzyai_studio_CenterionLocalEngine_nativeGenerate(
             vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()),
             tokens.data(), static_cast<int32_t>(tokens.size()), true, true);
     }
-    if (token_count <= 0 || token_count > static_cast<int32_t>(context_params.n_ctx)) {
+    if (token_count <= 0 || token_count > 2048) {
         // Keep a useful error rather than passing an invalid batch to llama.cpp.
         return env->NewStringUTF("Сообщение слишком длинное для локального контекста. Сократи запрос и повтори.");
     }
