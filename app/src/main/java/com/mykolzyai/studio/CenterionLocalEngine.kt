@@ -66,6 +66,83 @@ object CenterionLocalEngine {
         return destination
     }
 
+    /**
+     * Downloads the official Qwen3-4B Q4_K_M GGUF into private app storage.
+     * The partial file is never exposed as an installed model.
+     */
+    fun downloadModel(context: Context, onProgress: (Int) -> Unit = {}): File {
+        val destination = modelFile(context)
+        if (modelExists(context)) {
+            onProgress(100)
+            return destination
+        }
+
+        val directory = destination.parentFile ?: throw IllegalStateException("Не найдена папка моделей.")
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("Не удалось создать папку для модели.")
+        }
+        val temporary = File(directory, "${MODEL_NAME}.download")
+        val url = java.net.URL("https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf")
+        val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 30_000
+            readTimeout = 90_000
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "Centerion-Android/1.0")
+        }
+
+        try {
+            connection.connect()
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw IllegalStateException("Сервер модели вернул HTTP $status.")
+            }
+            val total = connection.contentLengthLong
+            val available = android.os.StatFs(context.filesDir.absolutePath).availableBytes
+            if (total > 0 && available < total + 300_000_000L) {
+                throw IllegalStateException("Недостаточно свободного места. Нужно примерно ${"%.1f".format(total / 1_000_000_000.0)} ГБ плюс запас.")
+            }
+            temporary.delete()
+            var downloaded = 0L
+            connection.inputStream.buffered().use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        downloaded += count
+                        if (total > 0) onProgress(((downloaded * 100) / total).toInt().coerceIn(0, 99))
+                    }
+                    output.flush()
+                }
+            }
+
+            val header = ByteArray(4)
+            val validHeader = temporary.inputStream().use { it.read(header) == 4 &&
+                header.contentEquals(byteArrayOf(0x47, 0x47, 0x55, 0x46)) }
+            if (!validHeader || temporary.length() < 2_000_000_000L ||
+                (total > 0 && temporary.length() != total)) {
+                temporary.delete()
+                throw IllegalStateException("Загрузка модели неполная или файл не прошёл проверку GGUF.")
+            }
+            if (destination.exists() && !destination.delete()) {
+                throw IllegalStateException("Не удалось заменить старый файл модели.")
+            }
+            if (!temporary.renameTo(destination)) {
+                temporary.copyTo(destination, overwrite = true)
+                temporary.delete()
+            }
+            onProgress(100)
+            return destination
+        } catch (error: Exception) {
+            temporary.delete()
+            throw error
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     @Synchronized
     fun answerOrNull(context: Context, prompt: String): String? {
         if (!nativeAvailable || !modelExists(context)) return null
