@@ -120,6 +120,13 @@ fun CenterionChatScreen() {
     var isThinking by remember { mutableStateOf(false) }
     var thinkingStage by remember { mutableStateOf("") }
     var showHistory by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var isDarkTheme by remember { mutableStateOf(true) }
+    val Bg = if (isDarkTheme) Color(0xFF212121) else Color(0xFFFFFFFF)
+    val SurfaceDark = if (isDarkTheme) Color(0xFF303030) else Color(0xFFF4F4F4)
+    val TextMain = if (isDarkTheme) Color(0xFFF5F5F5) else Color(0xFF171717)
+    val TextMuted = if (isDarkTheme) Color(0xFFA0A0A0) else Color(0xFF777777)
+    val Accent = if (isDarkTheme) Color.White else Color(0xFF171717)
     var messages by remember { mutableStateOf(listOf<ChatMessage>()) }
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -143,9 +150,10 @@ fun CenterionChatScreen() {
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(
-        primary = Accent, background = Bg, surface = SurfaceDark,
-        onBackground = TextMain, onSurface = TextMain
+    MaterialTheme(colorScheme = if (isDarkTheme) darkColorScheme(
+        primary = Accent, background = Bg, surface = SurfaceDark, onBackground = TextMain, onSurface = TextMain
+    ) else lightColorScheme(
+        primary = Accent, background = Bg, surface = SurfaceDark, onBackground = TextMain, onSurface = TextMain
     )) {
         Scaffold(
             containerColor = Bg,
@@ -166,6 +174,10 @@ fun CenterionChatScreen() {
                             modifier = Modifier.clickable { showHistory = !showHistory }.padding(horizontal = 18.dp))
                     },
                     actions = {
+                        Text(if (isDarkTheme) "☼" else "◐", color = TextMain, fontSize = 21.sp,
+                            modifier = Modifier.clickable { isDarkTheme = !isDarkTheme }.padding(horizontal = 8.dp))
+                        Text("⚙", color = TextMain, fontSize = 19.sp,
+                            modifier = Modifier.clickable { showSettings = true }.padding(horizontal = 8.dp))
                         Text("Модель", color = TextMain, fontSize = 12.sp,
                             modifier = Modifier.clickable { modelPicker.launch(arrayOf("*/*")) }
                                 .padding(horizontal = 8.dp))
@@ -266,6 +278,7 @@ fun CenterionChatScreen() {
                             }
                             Spacer(Modifier.height(8.dp))
                             SuggestionChip("Помоги с кодом") { draft = "Помоги разобраться с кодом" }
+                            SuggestionChip("Объясни тему") { draft = "Объясни мне эту тему простыми словами: " }
                         }
                     } else {
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -291,6 +304,30 @@ fun CenterionChatScreen() {
                     }
                 }
             }
+        }
+        if (showSettings) {
+            AlertDialog(
+                onDismissRequest = { showSettings = false },
+                containerColor = SurfaceDark,
+                title = { Text("Настройки", color = TextMain) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Внешний вид", color = TextMain, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Тёмная тема", color = TextMain, modifier = Modifier.weight(1f))
+                            Switch(checked = isDarkTheme, onCheckedChange = { isDarkTheme = it })
+                        }
+                        Text("Модель", color = TextMain, fontWeight = FontWeight.SemiBold)
+                        Text(modelStatus, color = TextMuted, fontSize = 13.sp)
+                        Text("Centerion — отдельный AI-проект. Для офлайн-ответов требуется импорт локальной GGUF-модели.",
+                            color = TextMuted, fontSize = 13.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Готово") } },
+                dismissButton = {
+                    TextButton(onClick = { messages = emptyList(); showSettings = false }) { Text("Очистить чат") }
+                }
+            )
         }
     }
 }
