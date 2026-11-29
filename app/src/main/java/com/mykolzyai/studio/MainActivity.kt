@@ -30,11 +30,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 
-private val Bg = Color(0xFFFFFFFF)
-private val SurfaceDark = Color(0xFFF4F4F4)
-private val TextMain = Color(0xFF202123)
-private val TextMuted = Color(0xFF737373)
-private val Accent = Color(0xFF202123)
+private val Bg = Color(0xFF070B18)
+private val SurfaceDark = Color(0xFF111A30)
+private val TextMain = Color(0xFFEAF3FF)
+private val TextMuted = Color(0xFF91A4C2)
+private val Accent = Color(0xFF36B8FF)
 
 data class ChatMessage(val text: String, val fromUser: Boolean, val imageUri: android.net.Uri? = null)
 
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CenterionApi.initialize(applicationContext)
-        setContent { KolzaiChatScreen() }
+        setContent { CenterionChatScreen() }
     }
 }
 
@@ -69,7 +69,7 @@ private fun offlineKnowledgeReply(query: String, hasImage: Boolean = false): Str
     val matches = RobloxKnowledge.search(query, limit = 3)
     if (matches.isEmpty()) {
         return "Пока не могу надёжно ответить на этот вопрос в автономном режиме. " +
-            "Сейчас Kolzai умеет пошагово решать простые арифметические выражения " +
+            "Сейчас Centerion умеет пошагово решать простые арифметические выражения " +
             "и искать сведения во встроенной базе Roblox. Полноценная языковая модель ещё не подключена."
     }
 
@@ -114,7 +114,7 @@ private fun webSearchReply(query: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KolzaiChatScreen() {
+fun CenterionChatScreen() {
     var draft by remember { mutableStateOf("") }
     var chatPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var isThinking by remember { mutableStateOf(false) }
@@ -190,7 +190,7 @@ fun KolzaiChatScreen() {
                                     textStyle = LocalTextStyle.current.copy(color = TextMain, fontSize = 16.sp), maxLines = 5)
                             }
                             Spacer(Modifier.width(10.dp))
-                            Box(Modifier.size(38.dp).background(if (draft.isBlank() && chatPhotoUri == null) Color(0xFFD9D9D9) else TextMain, CircleShape)
+                            Box(Modifier.size(38.dp).background(if (draft.isBlank() && chatPhotoUri == null) Color(0xFF24446B) else TextMain, CircleShape)
                                 .clickable {
                                     if (!isThinking && (draft.isNotBlank() || chatPhotoUri != null)) {
                                         val question = draft.trim().ifBlank { "Расскажи, что можно сделать с прикреплённым фото." }
@@ -252,7 +252,7 @@ fun KolzaiChatScreen() {
                     if (messages.isEmpty()) {
                         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(76.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(76.dp).background(Color(0xFF101A32), CircleShape), contentAlignment = Alignment.Center) {
                                 CenterionLogo(Modifier.size(68.dp))
                             }
                             Spacer(Modifier.height(18.dp))
@@ -297,7 +297,7 @@ fun KolzaiChatScreen() {
 
 @Composable
 private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(color = if (selected) Color(0xFFE8E8E8) else SurfaceDark,
+    Surface(color = if (selected) Color(0xFF1D3151) else SurfaceDark,
         shape = RoundedCornerShape(18.dp), modifier = Modifier.clickable(onClick = onClick)) {
         Text(label, color = TextMain, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
     }
@@ -314,24 +314,54 @@ private fun SuggestionChip(label: String, onClick: () -> Unit) {
 @Composable
 private fun CenterionLogo(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.44f
-        drawCircle(Color(0xFF080808), radius = radius, center = center)
-        drawCircle(Color.White, radius = radius * 0.52f, center = center)
-        drawRect(
-            color = Color.White,
-            topLeft = Offset(center.x + radius * 0.28f, center.y - radius * 0.42f),
-            size = Size(radius * 0.9f, radius * 0.84f)
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val r = size.minDimension * 0.43f
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color(0xFF07152F), Color(0xFF172B60), Color(0xFF080D22))
+            ),
+            radius = r,
+            center = c
+        )
+        drawCircle(
+            color = Color(0xFF1D8DFF),
+            radius = r * 0.92f,
+            center = c,
+            style = Stroke(width = size.minDimension * 0.025f)
         )
         drawArc(
-            color = Color(0xFFBDBDBD),
-            startAngle = -25f,
-            sweepAngle = 210f,
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color(0xFF8DEBFF), Color(0xFF3B72FF), Color(0xFFB36BFF))
+            ),
+            startAngle = -35f,
+            sweepAngle = 285f,
             useCenter = false,
-            topLeft = Offset(center.x - radius * 1.05f, center.y - radius * 0.56f),
-            size = Size(radius * 2.1f, radius * 1.12f),
-            style = Stroke(width = size.minDimension * 0.035f)
+            topLeft = Offset(c.x - r * 1.12f, c.y - r * 0.48f),
+            size = Size(r * 2.24f, r * 0.96f),
+            style = Stroke(width = size.minDimension * 0.055f)
         )
-        drawCircle(Color(0xFF080808), radius = radius * 0.12f, center = center)
+        val crystal = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c.x, c.y - r * 0.62f)
+            lineTo(c.x + r * 0.48f, c.y - r * 0.08f)
+            lineTo(c.x + r * 0.34f, c.y + r * 0.52f)
+            lineTo(c.x, c.y + r * 0.76f)
+            lineTo(c.x - r * 0.34f, c.y + r * 0.52f)
+            lineTo(c.x - r * 0.48f, c.y - r * 0.08f)
+            close()
+        }
+        drawPath(
+            path = crystal,
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color(0xFFB9F7FF), Color(0xFF168BFF), Color(0xFF6D4DFF))
+            )
+        )
+        drawLine(Color(0xFFDDFBFF), Offset(c.x, c.y - r * 0.62f), Offset(c.x, c.y + r * 0.76f),
+            strokeWidth = size.minDimension * 0.018f)
+        drawLine(Color(0xFF8EDBFF), Offset(c.x - r * 0.48f, c.y - r * 0.08f), Offset(c.x + r * 0.34f, c.y + r * 0.52f),
+            strokeWidth = size.minDimension * 0.014f)
+        drawLine(Color(0xFF8EDBFF), Offset(c.x + r * 0.48f, c.y - r * 0.08f), Offset(c.x - r * 0.34f, c.y + r * 0.52f),
+            strokeWidth = size.minDimension * 0.014f)
+        drawCircle(Color(0xFFBDF8FF), radius = size.minDimension * 0.035f,
+            center = Offset(c.x + r * 0.72f, c.y - r * 0.55f))
     }
 }
